@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보안문자 연습</title>
+<style>
+/* 레이아웃: PC는 어두운 배경 위 흰 팝업, 모바일(600px 이하)은 전체 화면. 실제 예매 인증 화면을 따라 한 단일 밝은 테마. */
+:root{color-scheme:light;--back:#757575;--card:#fff;--ink:#1c1c1e;--sub:#6b6b70;--zone:#ececec;--line:#dcdce0;--off:#dddddd;--bad:#d92d20;--good:#0a7d38;
+--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--back);color:var(--ink);font-family:var(--font);display:flex;align-items:center;justify-content:center;padding:16px}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.card{background:var(--card);width:100%;max-width:520px;min-height:560px;border-radius:22px;padding:28px 24px 20px;display:flex;flex-direction:column}
+.card[hidden]{display:none}
+h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
+.sub{font-size:15px;color:var(--sub);margin:0 0 22px}
+.main-btn{margin-top:auto;width:100%;height:56px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-size:17px;font-weight:700}
+.main-btn:disabled{background:var(--off);color:#fff;cursor:default}
+@media (max-width:600px){body{padding:0;background:var(--card);align-items:stretch}.card{max-width:none;min-height:0;height:100%;border-radius:0;padding:20px 20px 16px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.group{margin-bottom:22px}
+.group h2{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-width:72px;height:46px;padding:0 16px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:600}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
+.note{font-size:13px;color:var(--sub);line-height:1.6;margin:0 0 16px}
+</style>
+<section class="card" id="setup">
+  <h1>보안문자 연습</h1>
+  <p class="sub">문제 수나 시간 중 하나를 고르고 시작하세요</p>
+  <div class="group">
+    <h2>문제 수로 연습</h2>
+    <div class="chips">
+      <button class="chip" type="button" data-mode="count" data-v="20" aria-pressed="true">20문제</button>
+      <button class="chip" type="button" data-mode="count" data-v="30" aria-pressed="false">30문제</button>
+      <button class="chip" type="button" data-mode="count" data-v="40" aria-pressed="false">40문제</button>
+      <button class="chip" type="button" data-mode="count" data-v="50" aria-pressed="false">50문제</button>
+    </div>
+  </div>
+  <div class="group">
+    <h2>시간으로 연습</h2>
+    <div class="chips">
+      <button class="chip" type="button" data-mode="time" data-v="60" aria-pressed="false">1분</button>
+      <button class="chip" type="button" data-mode="time" data-v="180" aria-pressed="false">3분</button>
+      <button class="chip" type="button" data-mode="time" data-v="300" aria-pressed="false">5분</button>
+      <button class="chip" type="button" data-mode="time" data-v="600" aria-pressed="false">10분</button>
+    </div>
+  </div>
+  <p class="note">영문 대문자 6글자가 무작위로 나옵니다. 소문자로 입력해도 정답입니다. 6글자를 입력하고 엔터를 누르면 맞든 틀리든 새 문자로 바뀝니다.</p>
+  <button class="main-btn" type="button" id="startBtn">시작</button>
+</section>
+
+<style>
+.bar{display:flex;justify-content:space-between;align-items:center;margin:-8px 0 14px;font-size:14px}
+.quit{border:0;background:none;color:var(--sub);font-size:14px;padding:6px 0}
+.prog{font-weight:700;font-variant-numeric:tabular-nums}
+.zone{background:var(--zone);border-radius:6px;height:120px;position:relative;display:flex;align-items:center;justify-content:center}
+.zone canvas{width:176px;height:58px;display:block}
+.round{position:absolute;top:12px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.round.l{left:12px}.round.r{right:12px}
+#play form{display:flex;flex-direction:column;flex:1}
+#ans{margin-top:12px;width:100%;height:48px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;font-family:inherit;color:var(--ink);background:#fff;text-transform:uppercase}
+#ans::placeholder{text-transform:none;color:#9a9aa0}
+#ans:focus{border-color:var(--ink);outline:0}
+.msg{min-height:22px;margin:8px 2px 0;font-size:14px;font-weight:600}
+.msg.ok{color:var(--good)}.msg.no{color:var(--bad)}
+.msg b{letter-spacing:.12em}
+#play.kb .main-btn{margin-top:6px}
+</style>
+<section class="card" id="play" hidden>
+  <div class="bar">
+    <button class="quit" type="button" id="quitBtn">그만하기</button>
+    <span class="prog" id="prog" aria-live="off"></span>
+  </div>
+  <h1>화면의 문자를 입력해주세요</h1>
+  <p class="sub">문자 입력 인증 후 좌석을 선택할 수 있습니다</p>
+  <div class="zone">
+    <button class="round l" type="button" tabindex="-1" aria-label="음성 듣기 (연습에서는 동작하지 않음)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></svg>
+    </button>
+    <canvas id="cv" width="176" height="58" role="img" aria-label="보안문자 이미지"></canvas>
+    <button class="round r" type="button" id="refreshBtn" aria-label="새 문자로 바꾸기">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/></svg>
+    </button>
+  </div>
+  <form id="form" autocomplete="off">
+    <input id="ans" type="text" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="화면의 문자를 입력해주세요 (대소문자 구분없음)" aria-label="보안문자 입력">
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <button class="main-btn" type="submit" id="doneBtn" disabled>입력완료</button>
+  </form>
+</section>
+
+<style>
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+.stat{background:#f5f5f7;border-radius:12px;padding:14px}
+.stat span{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+.stat strong{font-size:24px;font-variant-numeric:tabular-nums}
+.stat small{font-size:13px;color:var(--sub);font-weight:500;margin-left:4px}
+.miss h2{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 8px}
+.miss ul{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:6px}
+.miss li{display:flex;justify-content:space-between;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.miss li b{letter-spacing:.06em}
+.miss p{font-size:14px;color:var(--sub);margin:0 0 20px}
+.two{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.two .main-btn{margin-top:0}
+.ghost{height:52px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:16px;font-weight:600}
+</style>
+<section class="card" id="result" hidden>
+  <h1>연습 결과</h1>
+  <p class="sub" id="resSub"></p>
+  <div class="stats">
+    <div class="stat"><span>평균 소요시간</span><strong id="sAvg"></strong></div>
+    <div class="stat"><span>타수</span><strong id="sKpm"></strong></div>
+    <div class="stat"><span>정답률</span><strong id="sAcc"></strong></div>
+    <div class="stat"><span>가장 빠른 정답</span><strong id="sBest"></strong></div>
+  </div>
+  <div class="miss">
+    <h2>자주 틀린 글자</h2>
+    <div id="missBox"></div>
+  </div>
+  <div class="two">
+    <button class="main-btn" type="button" id="againBtn">같은 설정으로 다시</button>
+    <button class="ghost" type="button" id="setupBtn">설정 바꾸기</button>
+  </div>
+</section>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var setup=$('setup'),play=$('play'),result=$('result');
+  var cv=$('cv'),ctx=cv.getContext('2d'),ans=$('ans'),msg=$('msg'),doneBtn=$('doneBtn'),prog=$('prog');
+  var coarse=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
+
+  var PAL=[
+    {bg:'#1b2a4e',fg:'#f5d90a'},{bg:'#3d4a00',fg:'#2ee6e6'},{bg:'#1f5566',fg:'#9af04a'},
+    {bg:'#5a1a2a',fg:'#ffd27f'},{bg:'#14432a',fg:'#ff9ecb'},{bg:'#3a2060',fg:'#a8f0c0'},
+    {bg:'#4a3010',fg:'#8fd0ff'},{bg:'#102f5c',fg:'#ff9a3c'}
+  ];
+  var LINES=['#c040d0','#ff7a1a','#ffffff','#5cc8ff','#ff4d6d'];
+  var ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function rnd(n){return Math.random()*n}
+  function pick(a){return a[Math.floor(rnd(a.length))]}
+
+  var cfg={mode:'count',v:20};
+  var st=null,timer=null,msgTimer=null;
+
+  function newCode(){var s='';for(var i=0;i<6;i++)s+=ABC[Math.floor(rnd(26))];return s}
+
+  function draw(code){
+    var p=pick(PAL),W=cv.width,H=cv.height,i;
+    ctx.globalAlpha=1;ctx.fillStyle=p.bg;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=p.fg;
+    for(i=0;i<120;i++){
+      var w=rnd(1)<0.3?3:(rnd(1)<0.5?2:1),h=rnd(1)<0.15?2:1;
+      ctx.fillRect(Math.floor(rnd(W)),Math.floor(rnd(H)),w,h);
+    }
+    ctx.font='300 23px Arial, Helvetica, sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(i=0;i<6;i++){
+      ctx.fillText(code[i],30+i*23.5+(rnd(2)-1),30+(rnd(3)-1.5));
+    }
+    ctx.strokeStyle=rnd(1)<0.5?p.fg:pick(LINES);ctx.lineWidth=1;
+    var y=Math.floor(26+rnd(7))+0.5,x=6+rnd(6),end=W-6-rnd(6);
+    var cuts=[x,x+(end-x)*(0.3+rnd(0.2)),x+(end-x)*(0.6+rnd(0.2)),end];
+    for(i=0;i<3;i++){
+      ctx.beginPath();ctx.moveTo(cuts[i],y);ctx.lineTo(cuts[i+1],y);ctx.stroke();
+      y+=rnd(1)<0.5?1:-1;
+    }
+  }
+
+  function show(id){
+    setup.hidden=id!=='setup';play.hidden=id!=='play';result.hidden=id!=='result';
+  }
+
+  function nextProblem(keepClock){
+    st.code=newCode();draw(st.code);
+    if(!keepClock)st.shownAt=performance.now();
+    ans.value='';doneBtn.disabled=true;
+    updateProg();
+  }
+
+  function updateProg(){
+    if(cfg.mode==='count'){
+      prog.textContent=Math.min(st.log.length+1,cfg.v)+'/'+cfg.v;
+    }else{
+      var left=Math.max(0,Math.ceil((st.endAt-performance.now())/1000));
+      prog.textContent=Math.floor(left/60)+':'+('0'+left%60).slice(-2);
+    }
+  }
+
+  function start(){
+    st={log:[],miss:{},code:'',shownAt:0,endAt:0};
+    msg.textContent='';msg.className='msg';
+    show('play');
+    if(cfg.mode==='time'){
+      st.endAt=performance.now()+cfg.v*1000;
+      timer=setInterval(function(){
+        if(performance.now()>=st.endAt)finish();else updateProg();
+      },200);
+    }
+    nextProblem(false);
+    ans.focus();
+  }
+
+  function flash(ok,code){
+    clearTimeout(msgTimer);
+    msg.className='msg '+(ok?'ok':'no');
+    msg.textContent='';
+    if(ok){msg.textContent='맞았어요';}
+    else{
+      msg.appendChild(document.createTextNode('틀렸어요. 정답은 '));
+      var b=document.createElement('b');b.textContent=code;msg.appendChild(b);
+    }
+    msgTimer=setTimeout(function(){msg.textContent='';msg.className='msg'},ok?900:2200);
+  }
+
+  function submit(){
+    var typed=ans.value.trim().toUpperCase();
+    if(typed.length!==6||!st)return;
+    var t=(performance.now()-st.shownAt)/1000,ok=typed===st.code;
+    st.log.push({ok:ok,t:t,n:typed.length});
+    if(!ok){
+      for(var i=0;i<6;i++){
+        if(typed[i]!==st.code[i]){
+          var k=st.code[i]+'|'+typed[i];
+          st.miss[k]=(st.miss[k]||0)+1;
+        }
+      }
+    }
+    flash(ok,st.code);
+    if(cfg.mode==='count'&&st.log.length>=cfg.v){finish();return}
+    nextProblem(false);
+    ans.focus();
+  }
+
+  function finish(){
+    clearInterval(timer);timer=null;clearTimeout(msgTimer);
+    ans.blur();
+    var log=st.log,n=log.length,i;
+    $('resSub').textContent=(cfg.mode==='count'?cfg.v+'문제':(cfg.v/60)+'분')+' 연습, 제출 '+n+'문제';
+    if(!n){
+      $('sAvg').textContent='-';$('sKpm').textContent='-';$('sAcc').textContent='-';$('sBest').textContent='-';
+      $('missBox').innerHTML='<p>제출한 문제가 없어요.</p>';
+      show('result');return;
+    }
+    var sum=0,keys=0,okN=0,best=Infinity;
+    for(i=0;i<n;i++){sum+=log[i].t;keys+=log[i].n;if(log[i].ok){okN++;if(log[i].t<best)best=log[i].t}}
+    setStat('sAvg',(sum/n).toFixed(2),'초');
+    setStat('sKpm',String(Math.round(keys/(sum/60))),'타/분');
+    setStat('sAcc',String(Math.round(okN/n*100)),'% ('+okN+'/'+n+')');
+    if(best===Infinity)$('sBest').textContent='-';else setStat('sBest',best.toFixed(2),'초');
+    var arr=Object.keys(st.miss).map(function(k){return{k:k,c:st.miss[k]}}).sort(function(a,b){return b.c-a.c}).slice(0,5);
+    var box=$('missBox');box.innerHTML='';
+    if(!arr.length){
+      var p=document.createElement('p');p.textContent='틀린 글자가 없어요.';box.appendChild(p);
+    }else{
+      var ul=document.createElement('ul');
+      arr.forEach(function(m){
+        var pr=m.k.split('|'),li=document.createElement('li'),a=document.createElement('span'),c=document.createElement('span');
+        var b1=document.createElement('b');b1.textContent=pr[0];
+        var b2=document.createElement('b');b2.textContent=pr[1];
+        a.appendChild(b1);a.appendChild(document.createTextNode(' 자리에 '));a.appendChild(b2);a.appendChild(document.createTextNode(' 입력'));
+        c.textContent=m.c+'번';
+        li.appendChild(a);li.appendChild(c);ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }
+    show('result');
+  }
+  function setStat(id,num,unit){
+    var el=$(id);el.textContent=num;
+    var s=document.createElement('small');s.textContent=unit;el.appendChild(s);
+  }
+
+  // 설정 화면
+  var chips=document.querySelectorAll('.chip');
+  chips.forEach(function(c){
+    c.addEventListener('click',function(){
+      chips.forEach(function(o){o.setAttribute('aria-pressed','false')});
+      c.setAttribute('aria-pressed','true');
+      cfg={mode:c.dataset.mode,v:Number(c.dataset.v)};
+    });
+  });
+  $('startBtn').addEventListener('click',start);
+  $('againBtn').addEventListener('click',start);
+  $('setupBtn').addEventListener('click',function(){show('setup')});
+  $('quitBtn').addEventListener('click',finish);
+
+  // 연습 화면
+  ans.addEventListener('input',function(){doneBtn.disabled=ans.value.trim().length!==6});
+  $('form').addEventListener('submit',function(e){e.preventDefault();submit()});
+  // 버튼을 눌러도 입력칸 포커스(모바일 키보드)가 유지되도록
+  [doneBtn,$('refreshBtn')].forEach(function(b){
+    b.addEventListener('pointerdown',function(e){e.preventDefault()});
+  });
+  $('refreshBtn').addEventListener('click',function(){if(st){nextProblem(true);ans.focus()}});
+  if(coarse){
+    ans.addEventListener('focus',function(){play.classList.add('kb');window.scrollTo(0,0)});
+    ans.addEventListener('blur',function(){play.classList.remove('kb')});
+  }
+})();
+</script>
+</body>
+</html>
