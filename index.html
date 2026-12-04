@@ -10,16 +10,16 @@
 --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--back);color:var(--ink);font-family:var(--font);display:flex;align-items:center;justify-content:center;padding:16px}
+body{background:var(--back);color:var(--ink);font-family:var(--font);display:flex;padding:16px}
 button{font-family:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.card{background:var(--card);width:100%;max-width:520px;min-height:560px;border-radius:22px;padding:28px 24px 20px;display:flex;flex-direction:column}
+.card{margin:auto;background:var(--card);width:100%;max-width:520px;min-height:560px;border-radius:22px;padding:28px 24px 20px;display:flex;flex-direction:column}
 .card[hidden]{display:none}
 h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
 .sub{font-size:15px;color:var(--sub);margin:0 0 22px}
 .main-btn{margin-top:auto;width:100%;height:56px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-size:17px;font-weight:700}
 .main-btn:disabled{background:var(--off);color:#fff;cursor:default}
-@media (max-width:600px){body{padding:0;background:var(--card);align-items:stretch}.card{max-width:none;min-height:0;height:100%;border-radius:0;padding:20px 20px 16px}}
+@media (max-width:600px){body{padding:0;background:var(--card)}.card{margin:0;overflow-y:auto;max-width:none;min-height:0;height:100%;border-radius:0;padding:20px 20px 16px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -111,11 +111,24 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
 .miss p{font-size:14px;color:var(--sub);margin:0 0 20px}
 .two{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .two .main-btn{margin-top:0}
+.rank{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ink);color:#fff;border-radius:12px;padding:14px;margin-bottom:10px}
+.rank strong{font-size:24px;font-variant-numeric:tabular-nums}
+.rank span{font-size:14px;opacity:.85}
+.rank em{font-style:normal;font-size:13px;font-weight:700;background:#ffd60a;color:#1c1c1e;border-radius:999px;padding:4px 10px;margin-left:auto}
+.rank.plain{background:#f5f5f7;color:var(--sub);font-size:14px}
+.board h2{font-size:14px;color:var(--sub);font-weight:600;margin:0 0 8px}
+.board ol{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
+.board li{display:grid;grid-template-columns:34px 1fr auto auto;gap:8px;align-items:center;font-size:14px;padding:8px 10px;border-radius:8px;background:#f5f5f7;font-variant-numeric:tabular-nums}
+.board li.me{background:#fff3b8;font-weight:700}
+.board li i{font-style:normal;color:var(--sub);font-size:13px;font-weight:400}
+.board p{font-size:13px;color:var(--sub);margin:0 0 20px}
+.two{padding-top:4px}
 .ghost{height:52px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:16px;font-weight:600}
 </style>
 <section class="card" id="result" hidden>
   <h1>연습 결과</h1>
   <p class="sub" id="resSub"></p>
+  <div class="rank" id="rankBox"></div>
   <div class="stats">
     <div class="stat"><span>평균 소요시간</span><strong id="sAvg"></strong></div>
     <div class="stat"><span>타수</span><strong id="sKpm"></strong></div>
@@ -125,6 +138,11 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
   <div class="miss">
     <h2>자주 틀린 글자</h2>
     <div id="missBox"></div>
+  </div>
+  <div class="board">
+    <h2>최근 3일 내 기록 순위</h2>
+    <div id="board"></div>
+    <p>분당 정답 수 기준입니다. 기록은 이 브라우저에만 저장되고 3일이 지나면 지워집니다.</p>
   </div>
   <div class="two">
     <button class="main-btn" type="button" id="againBtn">같은 설정으로 다시</button>
@@ -203,7 +221,7 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
     if(cfg.mode==='time'){
       st.endAt=performance.now()+cfg.v*1000;
       timer=setInterval(function(){
-        if(performance.now()>=st.endAt)finish();else updateProg();
+        if(performance.now()>=st.endAt)finish(false);else updateProg();
       },200);
     }
     nextProblem(false);
@@ -236,12 +254,38 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
       }
     }
     flash(ok,st.code);
-    if(cfg.mode==='count'&&st.log.length>=cfg.v){finish();return}
+    if(cfg.mode==='count'&&st.log.length>=cfg.v){finish(false);return}
     nextProblem(false);
     ans.focus();
   }
 
-  function finish(){
+  var KEY='captchaPracticeRecords',KEEP=3*24*60*60*1000,mem=[];
+  function loadRecs(){
+    var a=mem;
+    try{var r=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(r))a=r}catch(e){}
+    var now=Date.now();
+    return a.filter(function(x){return x&&typeof x.s==='number'&&typeof x.at==='number'&&now-x.at<KEEP});
+  }
+  function saveRecs(a){mem=a;try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+  function el(tag,text,cls){var e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+  function fmtDate(ms){var d=new Date(ms);return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+  function renderBoard(recs,me){
+    var box=$('board');box.innerHTML='';
+    if(!recs.length){box.appendChild(el('p','아직 기록이 없어요.'));return}
+    var ol=el('ol');
+    recs.slice(0,10).forEach(function(r,i){
+      var li=el('li',null,r===me?'me':'');
+      li.appendChild(el('span',(i+1)+'위'));
+      li.appendChild(el('span','분당 '+r.s.toFixed(1)+'개'));
+      li.appendChild(el('i',r.l+', '+r.a+'%'));
+      li.appendChild(el('i',fmtDate(r.at)));
+      ol.appendChild(li);
+    });
+    box.appendChild(ol);
+  }
+  function plainRank(text){var b=$('rankBox');b.className='rank plain';b.textContent=text}
+
+  function finish(quit){
     clearInterval(timer);timer=null;clearTimeout(msgTimer);
     ans.blur();
     var log=st.log,n=log.length,i;
@@ -249,6 +293,8 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
     if(!n){
       $('sAvg').textContent='-';$('sKpm').textContent='-';$('sAcc').textContent='-';$('sBest').textContent='-';
       $('missBox').innerHTML='<p>제출한 문제가 없어요.</p>';
+      plainRank('제출한 문제가 없어서 순위에 넣지 않았어요.');
+      renderBoard(loadRecs(),null);
       show('result');return;
     }
     var sum=0,keys=0,okN=0,best=Infinity;
@@ -257,6 +303,28 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
     setStat('sKpm',String(Math.round(keys/(sum/60))),'타/분');
     setStat('sAcc',String(Math.round(okN/n*100)),'% ('+okN+'/'+n+')');
     if(best===Infinity)$('sBest').textContent='-';else setStat('sBest',best.toFixed(2),'초');
+    var recs=loadRecs();
+    if(quit){
+      plainRank('중간에 그만둔 판은 순위에 넣지 않아요.');
+      recs.sort(function(a,b){return b.s-a.s||a.at-b.at});
+      renderBoard(recs,null);
+    }else{
+      var mins=cfg.mode==='time'?cfg.v/60:sum/60;
+      var prevBest=null;
+      recs.forEach(function(r){if(prevBest===null||r.s>prevBest)prevBest=r.s});
+      var me={s:okN/mins,at:Date.now(),l:cfg.mode==='count'?cfg.v+'문제':(cfg.v/60)+'분',a:Math.round(okN/n*100)};
+      recs.push(me);
+      recs.sort(function(a,b){return b.s-a.s||a.at-b.at});
+      recs=recs.slice(0,200);
+      saveRecs(recs);
+      var rank=recs.indexOf(me)+1,rb=$('rankBox');
+      rb.className='rank';rb.innerHTML='';
+      rb.appendChild(el('strong',rank>0?rank+'위':'순위 밖'));
+      rb.appendChild(el('span','분당 정답 '+me.s.toFixed(1)+'개'));
+      if(prevBest===null)rb.appendChild(el('em','첫 기록'));
+      else if(me.s>prevBest)rb.appendChild(el('em','신기록'));
+      renderBoard(recs,me);
+    }
     var arr=Object.keys(st.miss).map(function(k){return{k:k,c:st.miss[k]}}).sort(function(a,b){return b.c-a.c}).slice(0,5);
     var box=$('missBox');box.innerHTML='';
     if(!arr.length){
@@ -292,7 +360,7 @@ h1{font-size:22px;margin:0 0 8px;font-weight:700;text-wrap:balance}
   $('startBtn').addEventListener('click',start);
   $('againBtn').addEventListener('click',start);
   $('setupBtn').addEventListener('click',function(){show('setup')});
-  $('quitBtn').addEventListener('click',finish);
+  $('quitBtn').addEventListener('click',function(){finish(true)});
 
   // 연습 화면
   ans.addEventListener('input',function(){doneBtn.disabled=ans.value.trim().length!==6});
